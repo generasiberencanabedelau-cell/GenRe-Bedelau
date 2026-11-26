@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0F766E"/>
+  <circle cx="256" cy="256" r="168" fill="#134E4A"/>
+  <path d="M180 260C180 218.026 214.026 184 256 184C297.974 184 332 218.026 332 260V328H288V260C288 242.327 273.673 228 256 228C238.327 228 224 242.327 224 260V328H180V260Z" fill="#CCFBF1"/>
+  <circle cx="256" cy="144" r="24" fill="#FDE68A"/>
+  <text x="256" y="388" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="44">GENRE</text>
+</svg>

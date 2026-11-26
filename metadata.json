@@ -1,0 +1,6 @@
+{
+  "name": "GenRe Bedelau",
+  "description": "Portal terpadu Generasi Berencana (Bimbing, Edukasi, Dampingi, Eksplorasi, Lindungi, Aksi Unggul) dengan sinkronisasi multi-operator dan dasbor analitik real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

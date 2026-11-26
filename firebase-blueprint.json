@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "Operator": {
+      "title": "Operator",
+      "description": "Registered Admin / Institution operator profile managing a regional GenRe Bedelau unit.",
+      "type": "object",
+      "properties": {
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "adminName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "institutionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "loginCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "protectionPhone": { "type": "string", "maxLength": 40 },
+        "protectionWhatsapp": { "type": "string", "maxLength": 40 },
+        "protectionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["operatorId", "adminEmail", "adminName", "institutionName", "region", "loginCode", "createdAt", "updatedAt"]
+    },
+    "OperatorCode": {
+      "title": "OperatorCode",
+      "description": "Publicly resolvable institution code mapping without admin PII, used for user registration linking and regional protection hotline lookup.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "institutionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "protectionPhone": { "type": "string", "maxLength": 40 },
+        "protectionWhatsapp": { "type": "string", "maxLength": 40 },
+        "protectionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "operatorId", "institutionName", "region", "createdAt", "updatedAt"]
+    },
+    "YouthUser": {
+      "title": "YouthUser",
+      "description": "Youth user account linked to a specific Admin/Operator via operatorCode.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "age": { "type": "integer" },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operatorCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "institutionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["youth"] },
+        "completedModules": { "type": "array" },
+        "lastMoodScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "age", "region", "operatorId", "operatorCode", "institutionName", "role", "completedModules", "lastMoodScore", "createdAt", "updatedAt"]
+    },
+    "ConsultationThread": {
+      "title": "ConsultationThread",
+      "description": "Real-time chat thread between a linked youth user and their Admin/Counselor.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 4, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["bimbing_konsultasi", "dampingi_konselor", "lindungi_darurat"] },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "lastMessage": { "type": "string", "maxLength": 500 },
+        "lastSenderRole": { "type": "string", "enum": ["youth", "admin"] },
+        "unreadByAdmin": { "type": "boolean" },
+        "unreadByUser": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "userId", "userName", "operatorId", "channel", "status", "lastMessage", "lastSenderRole", "unreadByAdmin", "unreadByUser", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single real-time message inside a consultation/counseling thread.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["youth", "admin"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderRole", "senderName", "userId", "operatorId", "text", "createdAt"]
+    },
+    "MentalHealthLog": {
+      "title": "MentalHealthLog",
+      "description": "Daily mental health check-in entry logged by a youth user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "moodScore": { "type": "integer" },
+        "moodLabel": { "type": "string", "enum": ["Sangat Berat", "Kurang Baik", "Netral", "Baik", "Sangat Bahagia"] },
+        "stressLevel": { "type": "integer" },
+        "energyLevel": { "type": "integer" },
+        "triggers": { "type": "array" },
+        "journalNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "operatorId", "userName", "dateKey", "moodScore", "moodLabel", "stressLevel", "energyLevel", "triggers", "journalNote", "createdAt", "updatedAt"]
+    },
+    "ModuleProgress": {
+      "title": "ModuleProgress",
+      "description": "Youth learning progress and quiz result for Bimbing & Edukasi modules.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "moduleId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "moduleTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pillar": { "type": "string", "enum": ["bimbing", "edukasi"] },
+        "completedChapters": { "type": "array" },
+        "quizScore": { "type": "integer" },
+        "isCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "operatorId", "moduleId", "moduleTitle", "pillar", "completedChapters", "quizScore", "isCompleted", "createdAt", "updatedAt"]
+    },
+    "CustomModule": {
+      "title": "CustomModule",
+      "description": "Additional interactive learning module created by an Admin operator for Bimbing or Edukasi.",
+      "type": "object",
+      "properties": {
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "institutionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "pillar": { "type": "string", "enum": ["bimbing", "edukasi"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subtitle": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "chapterTitle": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "durationMinutes": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "keyPoints": { "type": "array" },
+        "reflectionPrompt": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "quizQuestion": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "quizOptions": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "quizExplanation": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["operatorId", "institutionName", "pillar", "title", "category", "subtitle", "chapterTitle", "durationMinutes", "summary", "keyPoints", "reflectionPrompt", "quizQuestion", "quizOptions", "correctIndex", "quizExplanation", "isPublished", "createdAt", "updatedAt"]
+    },
+    "SurveyResponse": {
+      "title": "SurveyResponse",
+      "description": "User satisfaction survey, criticism, and suggestion linked to an Admin operator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "overallRating": { "type": "integer" },
+        "easeOfUseRating": { "type": "integer" },
+        "materialQualityRating": { "type": "integer" },
+        "npsRecommend": { "type": "boolean" },
+        "favoriteFeature": { "type": "string", "enum": ["Bimbing", "Edukasi", "Dampingi", "Eksplorasi", "Lindungi", "Aksi Unggul"] },
+        "criticism": { "type": "string", "maxLength": 1000 },
+        "suggestion": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "operatorId", "userName", "overallRating", "easeOfUseRating", "materialQualityRating", "npsRecommend", "favoriteFeature", "criticism", "suggestion", "createdAt"]
+    },
+    "AksiUnggulPost": {
+      "title": "AksiUnggulPost",
+      "description": "GenRe development program or institutional work plan posted by an Admin for users.",
+      "type": "object",
+      "properties": {
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "institutionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Program GenRe", "Program Kerja Instansi", "Kegiatan Wilayah"] },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "content": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "eventDate": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "targetAudience": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "participantsCount": { "type": "integer" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["operatorId", "institutionName", "region", "title", "category", "summary", "content", "eventDate", "targetAudience", "participantsCount", "isPublished", "createdAt", "updatedAt"]
+    },
+    "RegionalProgress": {
+      "title": "RegionalProgress",
+      "description": "Comprehensive youth activity progress per region managed by an Admin operator.",
+      "type": "object",
+      "properties": {
+        "operatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "institutionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "activeYouthCount": { "type": "integer" },
+        "pikrCount": { "type": "integer" },
+        "sessionsHeld": { "type": "integer" },
+        "moduleCompletionRate": { "type": "integer" },
+        "mentalCheckinRate": { "type": "integer" },
+        "highlightProgram": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["Aktif", "Prioritas", "Unggulan"] },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["operatorId", "institutionName", "region", "activeYouthCount", "pikrCount", "sessionsHeld", "moduleCompletionRate", "mentalCheckinRate", "highlightProgram", "status", "isPublished", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/operators/{operatorId}": {
+      "schema": { "$ref": "#/entities/Operator" },
+      "description": "Private admin operator profiles keyed by Firebase Auth UID."
+    },
+    "/operatorCodes/{code}": {
+      "schema": { "$ref": "#/entities/OperatorCode" },
+      "description": "Publicly resolvable operator login codes for youth user linking and protection hotlines."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/YouthUser" },
+      "description": "Youth user profiles linked to an operator."
+    },
+    "/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ConsultationThread" },
+      "description": "Real-time chat threads between youth users and their linked admin operator."
+    },
+    "/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a consultation or counseling thread."
+    },
+    "/mentalLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MentalHealthLog" },
+      "description": "Daily mental health monitoring logs per user."
+    },
+    "/moduleProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/ModuleProgress" },
+      "description": "Interactive module and quiz progress per user."
+    },
+    "/customModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/CustomModule" },
+      "description": "Additional interactive learning modules published by Admin operators."
+    },
+    "/surveys/{surveyId}": {
+      "schema": { "$ref": "#/entities/SurveyResponse" },
+      "description": "User satisfaction surveys, criticisms, and suggestions synced to linked Admin analytics."
+    },
+    "/aksiUnggul/{postId}": {
+      "schema": { "$ref": "#/entities/AksiUnggulPost" },
+      "description": "GenRe development programs and institutional work plan posts published by admins."
+    },
+    "/regionalProgress/{regionId}": {
+      "schema": { "$ref": "#/entities/RegionalProgress" },
+      "description": "Regional youth activity progress published by admins."
+    }
+  }
+}

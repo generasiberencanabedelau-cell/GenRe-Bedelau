@@ -1,0 +1,539 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'generasiberencanabedelau@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOperatorAccount() {
+      return isEmailVerified() && exists(/databases/$(database)/documents/operators/$(request.auth.uid));
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidOperator(data) {
+      return data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128 && data.operatorId == request.auth.uid
+        && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 150 && data.adminEmail == request.auth.token.email
+        && data.adminName is string && data.adminName.size() >= 2 && data.adminName.size() <= 100
+        && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 100
+        && data.loginCode is string && data.loginCode.size() >= 4 && data.loginCode.size() <= 16 && data.loginCode.matches('^[A-Z0-9\\-]+$')
+        && data.protectionPhone is string && data.protectionPhone.size() <= 40
+        && data.protectionWhatsapp is string && data.protectionWhatsapp.size() <= 40
+        && data.protectionNote is string && data.protectionNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOperatorCode(data, codeId) {
+      return data.code is string && data.code == codeId && data.code.size() >= 4 && data.code.size() <= 16 && data.code.matches('^[A-Z0-9\\-]+$')
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128 && data.operatorId == request.auth.uid
+        && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 100
+        && data.protectionPhone is string && data.protectionPhone.size() <= 40
+        && data.protectionWhatsapp is string && data.protectionWhatsapp.size() <= 40
+        && data.protectionNote is string && data.protectionNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidYouthUser(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && data.age is int && data.age >= 10 && data.age <= 35
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 100
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.operatorCode is string && data.operatorCode.size() >= 4 && data.operatorCode.size() <= 16 && data.operatorCode.matches('^[A-Z0-9\\-]+$')
+        && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 120
+        && data.role == 'youth'
+        && data.completedModules is list && data.completedModules.size() <= 200
+        && (data.completedModules.size() == 0 || data.completedModules[0] is string)
+        && data.lastMoodScore is int && data.lastMoodScore >= 0 && data.lastMoodScore <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidThread(data, tid) {
+      return data.threadId is string && data.threadId == tid && data.threadId.size() >= 4 && data.threadId.size() <= 160
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.channel in ['bimbing_konsultasi', 'dampingi_konselor', 'lindungi_darurat']
+        && data.status in ['open', 'resolved']
+        && data.lastMessage is string && data.lastMessage.size() <= 500
+        && data.lastSenderRole in ['youth', 'admin']
+        && data.unreadByAdmin is bool
+        && data.unreadByUser is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.senderId is string && data.senderId == request.auth.uid && data.senderId.size() <= 128
+        && data.senderRole in ['youth', 'admin']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMentalLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.moodScore is int && data.moodScore >= 1 && data.moodScore <= 5
+        && data.moodLabel in ['Sangat Berat', 'Kurang Baik', 'Netral', 'Baik', 'Sangat Bahagia']
+        && data.stressLevel is int && data.stressLevel >= 1 && data.stressLevel <= 5
+        && data.energyLevel is int && data.energyLevel >= 1 && data.energyLevel <= 5
+        && data.triggers is list && data.triggers.size() <= 8
+        && (data.triggers.size() == 0 || data.triggers[0] is string)
+        && data.journalNote is string && data.journalNote.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModuleProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.moduleId is string && data.moduleId.size() >= 1 && data.moduleId.size() <= 64 && data.moduleId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.moduleTitle is string && data.moduleTitle.size() >= 1 && data.moduleTitle.size() <= 160
+        && data.pillar in ['bimbing', 'edukasi']
+        && data.completedChapters is list && data.completedChapters.size() <= 20
+        && (data.completedChapters.size() == 0 || data.completedChapters[0] is string)
+        && data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100
+        && data.isCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomModule(data) {
+      return data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 120
+        && data.pillar in ['bimbing', 'edukasi']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.subtitle is string && data.subtitle.size() >= 5 && data.subtitle.size() <= 300
+        && data.chapterTitle is string && data.chapterTitle.size() >= 3 && data.chapterTitle.size() <= 140
+        && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 180
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 2000
+        && data.keyPoints is list && data.keyPoints.size() >= 1 && data.keyPoints.size() <= 8
+        && data.keyPoints[0] is string
+        && data.reflectionPrompt is string && data.reflectionPrompt.size() >= 3 && data.reflectionPrompt.size() <= 400
+        && data.quizQuestion is string && data.quizQuestion.size() >= 5 && data.quizQuestion.size() <= 400
+        && data.quizOptions is list && data.quizOptions.size() == 3
+        && data.quizOptions[0] is string
+        && data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 2
+        && data.quizExplanation is string && data.quizExplanation.size() >= 3 && data.quizExplanation.size() <= 500
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSurveyResponse(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.overallRating is int && data.overallRating >= 1 && data.overallRating <= 5
+        && data.easeOfUseRating is int && data.easeOfUseRating >= 1 && data.easeOfUseRating <= 5
+        && data.materialQualityRating is int && data.materialQualityRating >= 1 && data.materialQualityRating <= 5
+        && data.npsRecommend is bool
+        && data.favoriteFeature in ['Bimbing', 'Edukasi', 'Dampingi', 'Eksplorasi', 'Lindungi', 'Aksi Unggul']
+        && data.criticism is string && data.criticism.size() <= 1000
+        && data.suggestion is string && data.suggestion.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAksiUnggul(data) {
+      return data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 100
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.category in ['Program GenRe', 'Program Kerja Instansi', 'Kegiatan Wilayah']
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 400
+        && data.content is string && data.content.size() >= 10 && data.content.size() <= 4000
+        && data.eventDate is string && data.eventDate.size() >= 2 && data.eventDate.size() <= 40
+        && data.targetAudience is string && data.targetAudience.size() >= 2 && data.targetAudience.size() <= 100
+        && data.participantsCount is int && data.participantsCount >= 0 && data.participantsCount <= 100000
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRegionalProgress(data) {
+      return data.operatorId is string && data.operatorId.size() >= 1 && data.operatorId.size() <= 128
+        && data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 100
+        && data.activeYouthCount is int && data.activeYouthCount >= 0 && data.activeYouthCount <= 1000000
+        && data.pikrCount is int && data.pikrCount >= 0 && data.pikrCount <= 10000
+        && data.sessionsHeld is int && data.sessionsHeld >= 0 && data.sessionsHeld <= 10000
+        && data.moduleCompletionRate is int && data.moduleCompletionRate >= 0 && data.moduleCompletionRate <= 100
+        && data.mentalCheckinRate is int && data.mentalCheckinRate >= 0 && data.mentalCheckinRate <= 100
+        && data.highlightProgram is string && data.highlightProgram.size() >= 3 && data.highlightProgram.size() <= 200
+        && data.status in ['Aktif', 'Prioritas', 'Unggulan']
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+    }
+
+    match /operators/{operatorId} {
+      allow get: if isValidId(operatorId) && isSignedIn() && (request.auth.uid == operatorId || isBootstrappedAdmin());
+      allow list: if isSignedIn() && (resource.data.operatorId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isEmailVerified()
+        && isValidId(operatorId)
+        && request.auth.uid == operatorId
+        && incoming().keys().hasAll(['operatorId', 'adminEmail', 'adminName', 'institutionName', 'region', 'loginCode', 'protectionPhone', 'protectionWhatsapp', 'protectionNote', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['operatorId', 'adminEmail', 'adminName', 'institutionName', 'region', 'loginCode', 'protectionPhone', 'protectionWhatsapp', 'protectionNote', 'createdAt', 'updatedAt'])
+        && isValidOperator(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(operatorId)
+        && (request.auth.uid == operatorId || isBootstrappedAdmin())
+        && isValidOperator(incoming())
+        && incoming().operatorId == existing().operatorId
+        && incoming().loginCode == existing().loginCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['adminName', 'institutionName', 'region', 'protectionPhone', 'protectionWhatsapp', 'protectionNote', 'updatedAt']);
+    }
+
+    match /operatorCodes/{code} {
+      allow get: if isValidId(code) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.operatorId == request.auth.uid;
+      allow create: if isEmailVerified()
+        && isValidId(code)
+        && incoming().keys().hasAll(['code', 'operatorId', 'institutionName', 'region', 'protectionPhone', 'protectionWhatsapp', 'protectionNote', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['code', 'operatorId', 'institutionName', 'region', 'protectionPhone', 'protectionWhatsapp', 'protectionNote', 'createdAt', 'updatedAt'])
+        && isValidOperatorCode(incoming(), code)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(code)
+        && (existing().operatorId == request.auth.uid || isBootstrappedAdmin())
+        && isValidOperatorCode(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().operatorId == existing().operatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['institutionName', 'region', 'protectionPhone', 'protectionWhatsapp', 'protectionNote', 'updatedAt']);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (
+        request.auth.uid == userId ||
+        (resource != null && (existing().operatorId == request.auth.uid || isBootstrappedAdmin()))
+      );
+      allow list: if isSignedIn() && (
+        resource.data.uid == request.auth.uid ||
+        resource.data.operatorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && incoming().keys().hasAll(['uid', 'displayName', 'age', 'region', 'operatorId', 'operatorCode', 'institutionName', 'role', 'completedModules', 'lastMoodScore', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'age', 'region', 'operatorId', 'operatorCode', 'institutionName', 'role', 'completedModules', 'lastMoodScore', 'createdAt', 'updatedAt'])
+        && isValidYouthUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/operatorCodes/$(incoming().operatorCode))
+        && get(/databases/$(database)/documents/operatorCodes/$(incoming().operatorCode)).data.operatorId == incoming().operatorId;
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && (request.auth.uid == userId || isBootstrappedAdmin())
+        && isValidYouthUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().operatorId == existing().operatorId
+        && incoming().operatorCode == existing().operatorCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'age', 'region', 'completedModules', 'lastMoodScore', 'updatedAt']);
+    }
+
+    match /threads/{threadId} {
+      allow get: if isValidId(threadId) && isSignedIn() && (
+        (resource == null && threadId.matches('^' + request.auth.uid + '_.*$')) ||
+        (resource != null && (
+          existing().userId == request.auth.uid ||
+          existing().operatorId == request.auth.uid ||
+          isBootstrappedAdmin()
+        ))
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.operatorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isEmailVerified()
+        && isValidId(threadId)
+        && incoming().keys().hasAll(['threadId', 'userId', 'userName', 'operatorId', 'channel', 'status', 'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['threadId', 'userId', 'userName', 'operatorId', 'channel', 'status', 'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'createdAt', 'updatedAt'])
+        && isValidThread(incoming(), threadId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.operatorId == incoming().operatorId;
+      allow update: if isEmailVerified()
+        && isValidId(threadId)
+        && isValidThread(incoming(), threadId)
+        && incoming().threadId == existing().threadId
+        && incoming().userId == existing().userId
+        && incoming().operatorId == existing().operatorId
+        && incoming().channel == existing().channel
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'status', 'updatedAt'])) ||
+          (existing().operatorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'status', 'updatedAt'])) ||
+          isBootstrappedAdmin()
+        );
+
+      match /messages/{messageId} {
+        allow get: if isValidId(threadId) && isValidId(messageId) && isSignedIn() && (
+          existing().userId == request.auth.uid ||
+          existing().operatorId == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.userId == request.auth.uid ||
+          resource.data.operatorId == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+        allow create: if isEmailVerified()
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && incoming().keys().hasAll(['senderId', 'senderRole', 'senderName', 'userId', 'operatorId', 'text', 'createdAt'])
+          && incoming().keys().hasOnly(['senderId', 'senderRole', 'senderName', 'userId', 'operatorId', 'text', 'createdAt'])
+          && isValidMessage(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/threads/$(threadId))
+          && get(/databases/$(database)/documents/threads/$(threadId)).data.userId == incoming().userId
+          && get(/databases/$(database)/documents/threads/$(threadId)).data.operatorId == incoming().operatorId
+          && (
+            (incoming().senderRole == 'youth' && get(/databases/$(database)/documents/threads/$(threadId)).data.userId == request.auth.uid) ||
+            (incoming().senderRole == 'admin' && get(/databases/$(database)/documents/threads/$(threadId)).data.operatorId == request.auth.uid)
+          );
+      }
+    }
+
+    match /mentalLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (
+        (resource == null && logId.matches('^' + request.auth.uid + '_.*$')) ||
+        (resource != null && (
+          existing().userId == request.auth.uid ||
+          existing().operatorId == request.auth.uid ||
+          isBootstrappedAdmin()
+        ))
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.operatorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isEmailVerified()
+        && isValidId(logId)
+        && incoming().keys().hasAll(['userId', 'operatorId', 'userName', 'dateKey', 'moodScore', 'moodLabel', 'stressLevel', 'energyLevel', 'triggers', 'journalNote', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'operatorId', 'userName', 'dateKey', 'moodScore', 'moodLabel', 'stressLevel', 'energyLevel', 'triggers', 'journalNote', 'createdAt', 'updatedAt'])
+        && isValidMentalLog(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.operatorId == incoming().operatorId;
+      allow update: if isEmailVerified()
+        && isValidId(logId)
+        && (existing().userId == request.auth.uid || isBootstrappedAdmin())
+        && isValidMentalLog(incoming())
+        && incoming().userId == existing().userId
+        && incoming().operatorId == existing().operatorId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['moodScore', 'moodLabel', 'stressLevel', 'energyLevel', 'triggers', 'journalNote', 'updatedAt']);
+    }
+
+    match /moduleProgress/{progressId} {
+      allow get: if isValidId(progressId) && isSignedIn() && (
+        (resource == null && progressId.matches('^' + request.auth.uid + '_.*$')) ||
+        (resource != null && (
+          existing().userId == request.auth.uid ||
+          existing().operatorId == request.auth.uid ||
+          isBootstrappedAdmin()
+        ))
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.operatorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isEmailVerified()
+        && isValidId(progressId)
+        && incoming().keys().hasAll(['userId', 'operatorId', 'moduleId', 'moduleTitle', 'pillar', 'completedChapters', 'quizScore', 'isCompleted', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'operatorId', 'moduleId', 'moduleTitle', 'pillar', 'completedChapters', 'quizScore', 'isCompleted', 'createdAt', 'updatedAt'])
+        && isValidModuleProgress(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.operatorId == incoming().operatorId;
+      allow update: if isEmailVerified()
+        && isValidId(progressId)
+        && (existing().userId == request.auth.uid || isBootstrappedAdmin())
+        && isValidModuleProgress(incoming())
+        && incoming().userId == existing().userId
+        && incoming().operatorId == existing().operatorId
+        && incoming().moduleId == existing().moduleId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completedChapters', 'quizScore', 'isCompleted', 'updatedAt']);
+    }
+
+    // Custom Admin-Added Learning Modules
+    match /customModules/{moduleId} {
+      allow get: if isValidId(moduleId) && (
+        existing().isPublished == true ||
+        (isSignedIn() && (existing().operatorId == request.auth.uid || isBootstrappedAdmin()))
+      );
+      allow list: if resource.data.isPublished == true || (isSignedIn() && (resource.data.operatorId == request.auth.uid || isBootstrappedAdmin()));
+      allow create: if isEmailVerified()
+        && isValidId(moduleId)
+        && (isOperatorAccount() || isBootstrappedAdmin())
+        && incoming().keys().hasAll(['operatorId', 'institutionName', 'pillar', 'title', 'category', 'subtitle', 'chapterTitle', 'durationMinutes', 'summary', 'keyPoints', 'reflectionPrompt', 'quizQuestion', 'quizOptions', 'correctIndex', 'quizExplanation', 'isPublished', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['operatorId', 'institutionName', 'pillar', 'title', 'category', 'subtitle', 'chapterTitle', 'durationMinutes', 'summary', 'keyPoints', 'reflectionPrompt', 'quizQuestion', 'quizOptions', 'correctIndex', 'quizExplanation', 'isPublished', 'createdAt', 'updatedAt'])
+        && isValidCustomModule(incoming())
+        && incoming().operatorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(moduleId)
+        && (existing().operatorId == request.auth.uid || isBootstrappedAdmin())
+        && isValidCustomModule(incoming())
+        && incoming().operatorId == existing().operatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['institutionName', 'pillar', 'title', 'category', 'subtitle', 'chapterTitle', 'durationMinutes', 'summary', 'keyPoints', 'reflectionPrompt', 'quizQuestion', 'quizOptions', 'correctIndex', 'quizExplanation', 'isPublished', 'updatedAt']);
+      allow delete: if isEmailVerified() && isValidId(moduleId) && (existing().operatorId == request.auth.uid || isBootstrappedAdmin());
+    }
+
+    // User Satisfaction Surveys, Criticisms & Suggestions (Synced to Operator)
+    match /surveys/{surveyId} {
+      allow get: if isValidId(surveyId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().operatorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.operatorId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+      allow create: if isEmailVerified()
+        && isValidId(surveyId)
+        && incoming().keys().hasAll(['userId', 'operatorId', 'userName', 'overallRating', 'easeOfUseRating', 'materialQualityRating', 'npsRecommend', 'favoriteFeature', 'criticism', 'suggestion', 'createdAt'])
+        && incoming().keys().hasOnly(['userId', 'operatorId', 'userName', 'overallRating', 'easeOfUseRating', 'materialQualityRating', 'npsRecommend', 'favoriteFeature', 'criticism', 'suggestion', 'createdAt'])
+        && isValidSurveyResponse(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.operatorId == incoming().operatorId;
+    }
+
+    match /aksiUnggul/{postId} {
+      allow get: if isValidId(postId) && (
+        existing().isPublished == true ||
+        (isSignedIn() && (existing().operatorId == request.auth.uid || isBootstrappedAdmin()))
+      );
+      allow list: if resource.data.isPublished == true || (isSignedIn() && (resource.data.operatorId == request.auth.uid || isBootstrappedAdmin()));
+      allow create: if isEmailVerified()
+        && isValidId(postId)
+        && (isOperatorAccount() || isBootstrappedAdmin())
+        && incoming().keys().hasAll(['operatorId', 'institutionName', 'region', 'title', 'category', 'summary', 'content', 'eventDate', 'targetAudience', 'participantsCount', 'isPublished', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['operatorId', 'institutionName', 'region', 'title', 'category', 'summary', 'content', 'eventDate', 'targetAudience', 'participantsCount', 'isPublished', 'createdAt', 'updatedAt'])
+        && isValidAksiUnggul(incoming())
+        && incoming().operatorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(postId)
+        && (existing().operatorId == request.auth.uid || isBootstrappedAdmin())
+        && isValidAksiUnggul(incoming())
+        && incoming().operatorId == existing().operatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['institutionName', 'region', 'title', 'category', 'summary', 'content', 'eventDate', 'targetAudience', 'participantsCount', 'isPublished', 'updatedAt']);
+      allow delete: if isEmailVerified() && isValidId(postId) && (existing().operatorId == request.auth.uid || isBootstrappedAdmin());
+    }
+
+    match /regionalProgress/{regionId} {
+      allow get: if isValidId(regionId) && (
+        existing().isPublished == true ||
+        (isSignedIn() && (existing().operatorId == request.auth.uid || isBootstrappedAdmin()))
+      );
+      allow list: if resource.data.isPublished == true || (isSignedIn() && (resource.data.operatorId == request.auth.uid || isBootstrappedAdmin()));
+      allow create: if isEmailVerified()
+        && isValidId(regionId)
+        && (isOperatorAccount() || isBootstrappedAdmin())
+        && incoming().keys().hasAll(['operatorId', 'institutionName', 'region', 'activeYouthCount', 'pikrCount', 'sessionsHeld', 'moduleCompletionRate', 'mentalCheckinRate', 'highlightProgram', 'status', 'isPublished', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['operatorId', 'institutionName', 'region', 'activeYouthCount', 'pikrCount', 'sessionsHeld', 'moduleCompletionRate', 'mentalCheckinRate', 'highlightProgram', 'status', 'isPublished', 'createdAt', 'updatedAt'])
+        && isValidRegionalProgress(incoming())
+        && incoming().operatorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(regionId)
+        && (existing().operatorId == request.auth.uid || isBootstrappedAdmin())
+        && isValidRegionalProgress(incoming())
+        && incoming().operatorId == existing().operatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['institutionName', 'region', 'activeYouthCount', 'pikrCount', 'sessionsHeld', 'moduleCompletionRate', 'mentalCheckinRate', 'highlightProgram', 'status', 'isPublished', 'updatedAt']);
+      allow delete: if isEmailVerified() && isValidId(regionId) && (existing().operatorId == request.auth.uid || isBootstrappedAdmin());
+    }
+  }
+}
